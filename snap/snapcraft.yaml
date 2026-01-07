@@ -1,0 +1,180 @@
+name: cbenchsuite
+base: core22
+version: '1.0'
+summary: Comprehensive C benchmarking suite
+description: |
+  CBenchSuite is a modular benchmarking framework for evaluating system
+  performance across multiple domains including CPU scheduling, compression,
+  kernel operations, and mathematical computations.
+  
+  Note: On Ubuntu Core, some benchmarks requiring deep system access
+  (kernel compilation, certain sysctl operations) may have limited functionality.
+
+grade: stable
+confinement: strict
+
+# Ensure compatibility with Ubuntu Core
+assumes:
+  - snapd2.55
+
+architectures:
+  - build-on: amd64
+  - build-on: arm64
+  - build-on: armhf
+
+# Content sharing for Ubuntu Core (optional, for shared libraries)
+plugs:
+  dot-local-share-cbench:
+    interface: personal-files
+    write:
+      - $HOME/.local/share/cbenchsuite
+
+apps:
+  cbenchsuite:
+    command: bin/cbench
+    plugs:
+      - home
+      - network
+      - network-bind
+      - process-control
+      - system-observe
+      - hardware-observe
+      - mount-observe
+      - kernel-module-observe
+      - log-observe
+      - dot-local-share-cbench
+    environment:
+      LD_LIBRARY_PATH: $SNAP/lib:$SNAP/usr/lib:$SNAP/usr/lib/$SNAPCRAFT_ARCH_TRIPLET
+      PATH: $SNAP/bin:$SNAP/usr/bin:$PATH
+  
+  plotter:
+    command: bin/plotter-wrapper
+    plugs:
+      - home
+      - network
+      - dot-local-share-cbench
+    environment:
+      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.10/site-packages
+  
+  statistics:
+    command: bin/statistics-wrapper
+    plugs:
+      - home
+      - dot-local-share-cbench
+    environment:
+      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.10/site-packages
+  
+  db-merge:
+    command: bin/db-merge-wrapper
+    plugs:
+      - home
+      - dot-local-share-cbench
+
+parts:
+  cbenchsuite:
+    plugin: cmake
+    source: .
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DCMAKE_C_FLAGS="-O2 -fPIC"
+      - -DCMAKE_CXX_FLAGS="-O2 -fPIC"
+    
+    build-packages:
+      - gcc
+      - g++
+      - make
+      - cmake
+      - pkg-config
+      - libsqlite3-dev
+      - python3-dev
+      - python3-pip
+      - python3-setuptools
+      - python3-wheel
+    
+    stage-packages:
+      - libsqlite3-0
+      - python3
+      - python3-matplotlib
+      - python3-numpy
+      - python3-pandas
+      - bc
+      - p7zip-full
+      - libc6
+      - libgcc-s1
+      - libstdc++6
+      - coreutils
+      # Additional utilities that benchmarks might need
+      - gzip
+      - bzip2
+      - xz-utils
+    
+    override-build: |
+      craftctl default
+      
+      # Create necessary directories
+      mkdir -p $CRAFT_PART_INSTALL/bin
+      mkdir -p $CRAFT_PART_INSTALL/share/cbenchsuite
+      
+      # Install Python scripts
+      cp $CRAFT_PART_SRC/plotter.py $CRAFT_PART_INSTALL/bin/
+      cp $CRAFT_PART_SRC/statistics.py $CRAFT_PART_INSTALL/bin/
+      cp $CRAFT_PART_SRC/plot_utils.py $CRAFT_PART_INSTALL/bin/
+      cp $CRAFT_PART_SRC/db_merge.py $CRAFT_PART_INSTALL/bin/
+      
+      # Copy HTML/CSS templates
+      cp $CRAFT_PART_SRC/template.html $CRAFT_PART_INSTALL/share/cbenchsuite/
+      cp $CRAFT_PART_SRC/theme.css $CRAFT_PART_INSTALL/share/cbenchsuite/
+      
+      # Create wrapper scripts for Python tools
+      cat > $CRAFT_PART_INSTALL/bin/plotter-wrapper << 'EOF'
+      #!/bin/bash
+      export PYTHONPATH="$SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.10/site-packages"
+      cd "$SNAP/bin" || cd "$SNAP/share/cbenchsuite"
+      exec python3 "$SNAP/bin/plotter.py" "$@"
+      EOF
+      
+      cat > $CRAFT_PART_INSTALL/bin/statistics-wrapper << 'EOF'
+      #!/bin/bash
+      export PYTHONPATH="$SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.10/site-packages"
+      cd "$SNAP/bin" || cd "$SNAP/share/cbenchsuite"
+      exec python3 "$SNAP/bin/statistics.py" "$@"
+      EOF
+      
+      cat > $CRAFT_PART_INSTALL/bin/db-merge-wrapper << 'EOF'
+      #!/bin/bash
+      export PYTHONPATH="$SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.10/site-packages"
+      exec python3 "$SNAP/bin/db_merge.py" "$@"
+      EOF
+      
+      chmod +x $CRAFT_PART_INSTALL/bin/plotter-wrapper
+      chmod +x $CRAFT_PART_INSTALL/bin/statistics-wrapper
+      chmod +x $CRAFT_PART_INSTALL/bin/db-merge-wrapper
+    
+    organize:
+      usr/bin/cbench: bin/cbench
+      usr/lib/cbench/modules/*.so: lib/cbench/modules/
+    
+    prime:
+      - bin/
+      - lib/
+      - share/
+      - usr/bin/
+      - usr/lib/*/libsqlite3*.so*
+      - usr/lib/python3*
+      - usr/lib/*/libgcc*.so*
+      - usr/lib/*/libstdc++*.so*
+
+  scripts:
+    plugin: dump
+    source: scripts/
+    organize:
+      '*': bin/scripts/
+    prime:
+      - bin/scripts/
+
+# Ubuntu Core specific hooks (optional)
+hooks:
+  configure:
+    plugs:
+      - network

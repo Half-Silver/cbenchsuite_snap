@@ -1,0 +1,66 @@
+.nav>li>a {
+	padding-top: 3px;
+	padding-bottom: 3px;
+	padding-left: 5px;
+	padding-right: 5px;
+}
+
+.nav {
+	padding-left: 15px;
+}
+
+#menudiv {
+	margin: 0px;
+}
+
+@media (min-width: 768px) {
+	#menudiv {
+		max-height: 100vh;
+	}
+
+	#contentdiv {
+		max-height: 100vh;
+	}
+}
+@media (max-width: 768px) {
+	#menudiv {
+		max-height: 50vh;
+	}
+
+	#contentdiv {
+		max-height: 50vh;
+	}
+}
+
+h3 {
+	margin: 0px;
+	font-size: 20px;
+}
+
+
+#menudiv {
+	padding: 0px;
+	overflow-y: auto;
+}
+
+#contentdiv {
+	overflow-y: auto;
+}
+
+body {
+	background: rgb(200,200,200);
+}
+
+#center {
+	max-width: 90em;
+	background: rgb(255,255,255);
+	margin-left: auto;
+	margin-right: auto;
+}
+
+a.closed>.caret {
+	transform: rotate(-90deg);
+}
+a.opened>.caret {
+	transform: rotate(0deg);
+}
